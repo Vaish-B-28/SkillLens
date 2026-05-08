@@ -1,3 +1,5 @@
+from dotenv import load_dotenv
+load_dotenv()
 from fastapi import FastAPI, File, UploadFile, HTTPException, Depends 
 from fastapi.middleware.cors import CORSMiddleware 
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -14,7 +16,6 @@ from db import mongo
 import math
 import os
 from calendar_api.routes import calendar_router
-from dotenv import load_dotenv
 from resume.routes import router as resume_router 
 from analytics import skill_rules, cluster_candidates, fairness_eval, bias_summary
 from processing.similarity import cosine_similarity, jaccard_similarity
@@ -39,7 +40,6 @@ app.include_router(auth_router, prefix="/auth", tags=["Auth"])
 app.include_router(calendar_router) 
 app.include_router(hf_router.router) 
 app.include_router(resume_router, prefix="/resume", tags=["Resume"])
-load_dotenv()
 JWT_SECRET = os.getenv("JWT_SECRET", "replace_this_in_env")
 
 print("DEBUG: HF_API_KEY =", os.getenv("HF_API_KEY"))

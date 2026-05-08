@@ -42,7 +42,8 @@ async def authorize(user_email: Optional[str] = None):
     flow = Flow.from_client_secrets_file(
         CLIENT_SECRETS_FILE,
         scopes=SCOPES,
-        redirect_uri=REDIRECT_URI
+        redirect_uri=REDIRECT_URI,
+        autogenerate_code_verifier=False
     )
 
     state_payload = {"user_email": user_email} if user_email else {}

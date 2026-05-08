@@ -1,12 +1,17 @@
 # backend/calendar_api/routes.py
+from dotenv import load_dotenv
+load_dotenv()
 from fastapi import APIRouter, HTTPException
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from google.oauth2.credentials import Credentials
 import os, json
+os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
 from bson import ObjectId 
 from db.mongo import get_database
 calendar_router = APIRouter(prefix="/calendar", tags=["Google Calendar"])
+
+
 
 # Environment vars
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
@@ -14,10 +19,16 @@ GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI")
 
 # Scopes
-SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
+SCOPES = [
+    "https://www.googleapis.com/auth/calendar.events",
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile"
+]
 
 # Temporary token store (for dev use only)
-TOKENS_FILE = "google_tokens.json"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TOKENS_FILE = os.path.join(BASE_DIR, "google_tokens.json")
 
 
 @calendar_router.get("/auth-url")
@@ -34,10 +45,11 @@ async def get_auth_url():
                     "token_uri": "https://oauth2.googleapis.com/token"
                 }
             },
-            scopes=SCOPES
+            scopes=SCOPES,
+            autogenerate_code_verifier=False
         )
         flow.redirect_uri = GOOGLE_REDIRECT_URI
-        auth_url, _ = flow.authorization_url(prompt="consent", include_granted_scopes="true")
+        auth_url, _ = flow.authorization_url(prompt="consent", include_granted_scopes=False)
         return {"auth_url": auth_url}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error generating auth URL: {e}")
@@ -57,16 +69,23 @@ async def oauth2callback(code: str):
                     "token_uri": "https://oauth2.googleapis.com/token"
                 }
             },
-            scopes=SCOPES
+            scopes=SCOPES,
+            autogenerate_code_verifier=False
         )
         flow.redirect_uri = GOOGLE_REDIRECT_URI
+        print("CALLBACK HIT")
+        print("CLIENT ID:", GOOGLE_CLIENT_ID)
+        print("REDIRECT URI:", GOOGLE_REDIRECT_URI)
+        print("TOKEN FILE:", TOKENS_FILE)
         flow.fetch_token(code=code)
         creds = flow.credentials
+        print("CREDS:", creds)
 
         # Save token for later use
         with open(TOKENS_FILE, "w") as f:
             f.write(creds.to_json())
 
+        print("TOKEN FILE CREATED")
         return {"message": "✅ Google Calendar linked successfully!"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"OAuth callback failed: {e}")
@@ -135,6 +154,7 @@ async def schedule_meeting(payload: dict):
     event_result = service.events().insert(
         calendarId="primary", body=event, sendUpdates="all"
     ).execute()
+    print("EVENT RESULT:", event_result)
 
     # --- Step 5: Save to MongoDB for persistence ---
     interview_data = {
